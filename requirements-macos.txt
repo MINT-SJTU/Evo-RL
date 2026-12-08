@@ -511,6 +511,7 @@ psutil==7.1.1
     #   imageio
     #   peft
     #   robomimic
+    #   rerun-sdk
 ptyprocess==0.7.0
     # via pexpect
 pure-eval==0.2.3
@@ -646,7 +647,9 @@ requests==2.32.5
     #   teleop
     #   transformers
     #   wandb
-rerun-sdk==0.26.1
+rerun-sdk==0.39.0 ; python_version < "3.11"
+    # via lerobot
+rerun-sdk==0.45.0 ; python_version >= "3.11"
     # via lerobot
 rhoban-cmeel-jsoncpp==1.9.4.9
     # via placo
