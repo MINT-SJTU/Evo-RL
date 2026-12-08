@@ -64,6 +64,7 @@ local$ rerun ws://localhost:9087
 import argparse
 import gc
 import logging
+import re
 import time
 from pathlib import Path
 
@@ -75,6 +76,15 @@ import tqdm
 
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.utils.constants import ACTION, DONE, OBS_STATE, REWARD
+
+
+def rerun_application_id(repo_id: str, episode_index: int) -> str:
+    """Rerun application ID for an episode, e.g. ``lerobot/pusht`` episode 0 -> ``lerobot-pusht-episode_0``.
+
+    Rerun application IDs allow only ASCII alphanumerics, underscores, hyphens, spaces, brackets and
+    colons. Rerun rewrites other IDs itself, with a warning and a hash suffix, so sanitize them here.
+    """
+    return re.sub(r"[^A-Za-z0-9_\- \[\]:]", "-", f"{repo_id}-episode_{episode_index}")
 
 
 def to_hwc_uint8_numpy(chw_float32_torch: torch.Tensor) -> np.ndarray:
@@ -118,7 +128,7 @@ def visualize_dataset(
         raise ValueError(mode)
 
     spawn_local_viewer = mode == "local" and not save
-    rr.init(f"{repo_id}/episode_{episode_index}", spawn=spawn_local_viewer)
+    rr.init(rerun_application_id(repo_id, episode_index), spawn=spawn_local_viewer)
 
     # Manually call python garbage collector after `rr.init` to avoid hanging in a blocking flush
     # when iterating on a dataloader with `num_workers` > 0
