@@ -48,6 +48,47 @@ class ValueTargetsConfig:
 
 
 @dataclass
+class ValueValidationConfig:
+    """Hold out whole episodes during value training and track the error on them.
+
+    Disabled by default. Enable it with either `ratio` (random split) or `episodes` (explicit list).
+    """
+
+    # Fraction of episodes held out from training. 0 disables validation.
+    ratio: float = 0.0
+    # Explicit episode indices to hold out. Takes precedence over `ratio`.
+    episodes: list[int] | None = None
+    # Seed of the random episode split. Independent from the training seed so the split never moves.
+    seed: int = 0
+    # Run validation every `freq` training steps (and at the last step).
+    freq: int = 500
+    # Maximum number of held-out frames scored per validation run (evenly spaced). None scores all of them.
+    max_frames: int | None = 2048
+    # Also score the same number of training frames, to expose the train / held-out gap.
+    train_probe: bool = True
+    # Keep a copy of the checkpoint with the lowest held-out error in `checkpoints/best`.
+    save_best: bool = True
+    # Metric used to select the best checkpoint: 'value_mae' (per frame) or 'value_mae_episode'.
+    metric: str = "value_mae"
+
+    @property
+    def enabled(self) -> bool:
+        return self.ratio > 0 or bool(self.episodes)
+
+    def validate(self) -> None:
+        if not 0 <= self.ratio < 1:
+            raise ValueError(f"'validation.ratio' must be in [0, 1), got {self.ratio}.")
+        if self.episodes is not None and any(ep < 0 for ep in self.episodes):
+            raise ValueError("'validation.episodes' must contain non-negative episode indices.")
+        if self.enabled and self.freq <= 0:
+            raise ValueError("'validation.freq' must be positive when validation is enabled.")
+        if self.max_frames is not None and self.max_frames <= 0:
+            raise ValueError("'validation.max_frames' must be positive or None.")
+        if self.metric not in {"value_mae", "value_mae_episode"}:
+            raise ValueError("'validation.metric' must be 'value_mae' or 'value_mae_episode'.")
+
+
+@dataclass
 class ValueTrainPipelineConfig(HubMixin):
     dataset: DatasetConfig
     value: PreTrainedConfig | None = field(default_factory=Pistar06Config)
@@ -75,6 +116,7 @@ class ValueTrainPipelineConfig(HubMixin):
 
     reward: ValueRewardConfig | None = None
     targets: ValueTargetsConfig = field(default_factory=ValueTargetsConfig)
+    validation: ValueValidationConfig = field(default_factory=ValueValidationConfig)
     wandb: WandBConfig = field(default_factory=WandBConfig)
     peft: PeftConfig | None = None
 
@@ -115,6 +157,9 @@ class ValueTrainPipelineConfig(HubMixin):
             )
 
         self.targets.validate()
+        self.validation.validate()
+        if self.validation.enabled and self.dataset.streaming:
+            raise ValueError("Held-out validation is not supported with streaming datasets.")
         if self.reward is not None:
             self.reward.validate()
 

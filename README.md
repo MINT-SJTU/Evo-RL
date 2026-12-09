@@ -357,6 +357,20 @@ CUDA_VISIBLE_DEVICES=<GPU_ID_LIST> accelerate launch \
   <VALUE_TRAIN_ARGS>
 ```
 
+Held-out validation (optional, off by default). The value model can memorise the episodes it is trained on: the training loss keeps falling while the error on unseen episodes stops improving or gets worse, and the advantages computed from such a model become unreliable. To see this, hold out whole episodes and let the trainer score them periodically:
+
+```bash
+lerobot-value-train \
+  <VALUE_TRAIN_ARGS> \
+  --validation.ratio=0.1 \
+  --validation.freq=500
+```
+
+- `--validation.ratio` holds out a random fraction of episodes (split by episode, fixed by `--validation.seed`); `--validation.episodes='[3,17,42]'` holds out an explicit list instead.
+- Every `--validation.freq` steps the trainer logs `val_value_mae`, `val_value_mae_episode`, the same metrics on an equally sized probe of training frames (`train_probe_*`), and `value_mae_gap` (held-out minus training error). A gap that keeps growing means the model is overfitting.
+- The history is written to `<output_dir>/validation_history.json`, and the checkpoint with the lowest held-out error is kept in `<output_dir>/checkpoints/best` (`--validation.save_best=false` to disable). Pass `--inference.checkpoint_ref=best` to run value inference with the selected step.
+- Held-out episodes are not used for gradient updates. Once the best step is known you can retrain on all episodes with `--steps=<BEST_STEP>` and validation disabled.
+
 To plug in a different value function, minimal path in this repo:
 
 - Add `src/lerobot/values/<your_value>/configuration_<your_value>.py` with `@PreTrainedConfig.register_subclass("<your_value>")`.
