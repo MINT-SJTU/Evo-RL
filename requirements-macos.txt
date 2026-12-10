@@ -510,6 +510,7 @@ psutil==7.1.1
     #   accelerate
     #   imageio
     #   peft
+    #   rerun-sdk
     #   robomimic
 ptyprocess==0.7.0
     # via pexpect
@@ -646,7 +647,7 @@ requests==2.32.5
     #   teleop
     #   transformers
     #   wandb
-rerun-sdk==0.26.1
+rerun-sdk==0.46.0
     # via lerobot
 rhoban-cmeel-jsoncpp==1.9.4.9
     # via placo
