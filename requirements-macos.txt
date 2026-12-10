@@ -647,9 +647,7 @@ requests==2.32.5
     #   teleop
     #   transformers
     #   wandb
-rerun-sdk==0.39.0 ; python_version < "3.11"
-    # via lerobot
-rerun-sdk==0.45.0 ; python_version >= "3.11"
+rerun-sdk==0.46.0
     # via lerobot
 rhoban-cmeel-jsoncpp==1.9.4.9
     # via placo
