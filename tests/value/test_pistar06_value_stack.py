@@ -482,3 +482,29 @@ def test_pistar06_save_pretrained_keeps_full_weights_when_encoders_not_frozen(hf
         loaded.model.language_model.proj.weight,
         torch.full_like(loaded.model.language_model.proj.weight, 3.0),
     )
+
+
+@pytest.mark.parametrize("mode", ["vision_language", "vision_only"])
+def test_value_train_processor_overrides_match_saved_pipelines(hf_stubs, tmp_path, mode):
+    """Resuming reloads both pipelines with overrides; every override must name a saved step."""
+    del hf_stubs
+    from lerobot.policies.factory import make_pre_post_processors
+    from lerobot.scripts.lerobot_value_train import make_pretrained_processor_overrides
+
+    cfg = Pistar06Config(device="cpu", camera_features=["observation.images.front"], mode=mode)
+    stats = {OBS_STATE: {"mean": torch.zeros(12), "std": torch.ones(12)}}
+    preprocessor, postprocessor = make_pistar06_pre_post_processors(cfg, dataset_stats=stats)
+    preprocessor.save_pretrained(tmp_path)
+    postprocessor.save_pretrained(tmp_path)
+
+    overrides = make_pretrained_processor_overrides(
+        value_cfg=cfg, dataset_stats=stats, device_type="cpu", rename_map={}
+    )
+    assert "postprocessor_overrides" not in overrides
+    assert ("normalizer_processor" in overrides["preprocessor_overrides"]) == (mode == "vision_language")
+
+    loaded_pre, loaded_post = make_pre_post_processors(
+        policy_cfg=cfg, pretrained_path=str(tmp_path), **overrides
+    )
+    assert len(loaded_pre.steps) == len(preprocessor.steps)
+    assert len(loaded_post.steps) == len(postprocessor.steps)
