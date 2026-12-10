@@ -510,8 +510,8 @@ psutil==7.1.1
     #   accelerate
     #   imageio
     #   peft
-    #   robomimic
     #   rerun-sdk
+    #   robomimic
 ptyprocess==0.7.0
     # via pexpect
 pure-eval==0.2.3
