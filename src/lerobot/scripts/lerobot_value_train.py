@@ -74,6 +74,31 @@ def update_policy(
     return train_metrics, output_dict
 
 
+def make_pretrained_processor_overrides(
+    value_cfg: Any,
+    dataset_stats: dict[str, dict[str, Any]] | None,
+    device_type: str,
+    rename_map: dict[str, str],
+) -> dict[str, Any]:
+    """Build the overrides applied when value processors are reloaded from a checkpoint.
+
+    The value post-processor only moves outputs back to CPU: it has no
+    ``unnormalizer_processor`` step, so no post-processor override is emitted (an
+    override for a step missing from the saved pipeline makes loading fail).
+    """
+    preprocessor_overrides: dict[str, Any] = {
+        "device_processor": {"device": device_type},
+        "rename_observations_processor": {"rename_map": rename_map},
+    }
+    if value_cfg.mode != "vision_only":
+        preprocessor_overrides["normalizer_processor"] = {
+            "stats": dataset_stats,
+            "features": {**(value_cfg.input_features or {}), **(value_cfg.output_features or {})},
+            "norm_map": value_cfg.normalization_mapping,
+        }
+    return {"preprocessor_overrides": preprocessor_overrides}
+
+
 @parser.wrap()
 def value_train(
     cfg: ValueTrainPipelineConfig,
@@ -142,38 +167,23 @@ def value_train(
     accelerator.wait_for_everyone()
 
     processor_kwargs = {}
-    postprocessor_kwargs = {}
     if (cfg.value.pretrained_path and not cfg.resume) or not cfg.value.pretrained_path:
         processor_kwargs["dataset_stats"] = dataset.meta.stats
 
     if cfg.value.pretrained_path is not None:
-        processor_kwargs["preprocessor_overrides"] = {
-            "device_processor": {"device": device.type},
-            "normalizer_processor": {
-                "stats": dataset.meta.stats,
-                "features": {**(cfg.value.input_features or {}), **(cfg.value.output_features or {})},
-                "norm_map": cfg.value.normalization_mapping,
-            },
-        }
-        processor_kwargs["preprocessor_overrides"]["rename_observations_processor"] = {
-            "rename_map": cfg.rename_map
-        }
-        postprocessor_kwargs["postprocessor_overrides"] = {
-            "unnormalizer_processor": {
-                "stats": dataset.meta.stats,
-                "features": cfg.value.output_features or {},
-                "norm_map": cfg.value.normalization_mapping,
-            },
-        }
-        if cfg.value.mode == "vision_only":
-            processor_kwargs["preprocessor_overrides"].pop("normalizer_processor", None)
-            postprocessor_kwargs["postprocessor_overrides"].pop("unnormalizer_processor", None)
+        processor_kwargs.update(
+            make_pretrained_processor_overrides(
+                value_cfg=cfg.value,
+                dataset_stats=dataset.meta.stats,
+                device_type=device.type,
+                rename_map=cfg.rename_map,
+            )
+        )
 
     preprocessor, postprocessor = make_pre_post_processors(
         policy_cfg=cfg.value,
         pretrained_path=cfg.value.pretrained_path,
         **processor_kwargs,
-        **postprocessor_kwargs,
     )
 
     if is_main_process:
