@@ -83,7 +83,7 @@ dependencies = [
 
     "draccus==0.10.0", # TODO: Remove ==
     "gymnasium>=1.1.1,<2.0.0",
-    "rerun-sdk>=0.24.0,<0.46.0",
+    "rerun-sdk>=0.24.0,<0.47.0",
 
     # Support dependencies
     "deepdiff>=7.0.1,<9.0.0",
